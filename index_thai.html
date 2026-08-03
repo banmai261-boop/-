@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#07152f">
+  <title>เกมอัลกอริทึมในชีวิตประจำวัน</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <style>
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#020617;font-family:Tahoma,"Noto Sans Thai",sans-serif}
+    *{box-sizing:border-box} button{touch-action:manipulation}
+    .glass{background:rgba(15,23,42,.62);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+    .soft{background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.07));border:1px solid rgba(255,255,255,.22)}
+    .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+    .hide{display:none!important}
+    #app{position:relative;width:min(1280px,100vw);height:min(800px,100vh);overflow:hidden;background:#07152f}
+    #camera{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:brightness(.55) saturate(.85)}
+    #canvas{position:absolute;inset:0;width:100%;height:100%;z-index:20;touch-action:none}
+    #shade{position:absolute;inset:0;z-index:5;background:linear-gradient(to bottom,rgba(2,6,23,.38),transparent 35%,rgba(2,6,23,.65))}
+    .scan{background-image:linear-gradient(transparent 0 49%,rgba(56,189,248,.06) 50%,transparent 51%);background-size:100% 8px}
+  </style>
+</head>
+<body class="text-white flex items-center justify-center">
+<main id="app" class="md:rounded-[28px] glass scan">
+  <video id="camera" playsinline muted autoplay></video>
+  <div id="shade"></div>
+  <canvas id="canvas"></canvas>
+  <div id="hud" class="hide pointer-events-none absolute z-30 inset-x-0 top-0 p-3 md:p-4">
+    <div class="glass rounded-2xl px-4 py-3 flex justify-between items-center gap-3">
+      <div><div id="levelText" class="text-xs text-cyan-200">ด่านที่ 1 จาก 10</div><div id="questionText" class="text-lg md:text-2xl font-black">การตื่นนอน</div></div>
+      <div class="flex gap-2 text-center">
+        <div class="soft rounded-xl px-3 py-2"><div class="text-[10px] text-slate-300">คะแนนรวม</div><div id="scoreText" class="font-black text-yellow-300">0</div></div>
+        <div class="soft rounded-xl px-3 py-2"><div class="text-[10px] text-slate-300">คะแนนด่าน</div><div id="levelScoreText" class="font-black text-emerald-300">100</div></div>
+      </div>
+    </div>
+  </div>
+  <div id="handMessage" class="hide absolute z-30 top-24 left-1/2 -translate-x-1/2 glass rounded-full px-4 py-2 text-sm text-amber-200 whitespace-nowrap">กำลังหามือของคุณ...</div>
+  <div id="statusBadge" class="hide absolute z-30 right-3 bottom-3 glass rounded-xl px-3 py-2 text-xs">🖐 AR &nbsp;|&nbsp; 🖱 Mouse/Touch</div>
+  <div id="toast" class="absolute z-40 left-1/2 -translate-x-1/2 bottom-20 glass rounded-2xl px-5 py-3 font-bold opacity-0 transition-all duration-200"></div>
+
+  <section id="startScreen" class="screen bg-slate-950/60">
+    <div class="glass rounded-[32px] max-w-2xl w-full p-7 md:p-10 text-center">
+      <div class="text-6xl">🖐️🧠</div>
+      <h1 class="mt-3 text-3xl md:text-5xl font-black bg-gradient-to-r from-cyan-300 via-white to-violet-300 bg-clip-text text-transparent">เกมอัลกอริทึมในชีวิตประจำวัน</h1>
+      <p class="mt-4 text-slate-200">เกมเรียงลำดับขั้นตอนการแก้ปัญหาในชีวิตประจำวัน ใช้มือผ่านกล้อง หรือใช้เมาส์/หน้าจอสัมผัส</p>
+      <button id="enterBtn" class="mt-7 px-8 py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 font-black text-xl hover:scale-105 active:scale-95 transition">เข้าสู่เกม</button>
+      <p class="mt-4 text-xs text-slate-400">กล้องทำงานเมื่อเปิดผ่าน HTTPS หรือ localhost เท่านั้น</p>
+    </div>
+  </section>
+
+  <section id="instructionScreen" class="screen hide bg-slate-950/45 pointer-events-none">
+    <div class="glass rounded-[32px] max-w-3xl w-full p-6 md:p-8 pointer-events-none">
+      <h2 class="text-3xl md:text-4xl font-black text-center">วิธีเล่น</h2>
+      <div class="grid md:grid-cols-3 gap-3 mt-5">
+        <div class="soft rounded-2xl p-4 text-center"><div class="text-4xl">☝️</div><b>เล็ง</b><p class="text-sm text-slate-300">ชี้นิ้วไปยังการ์ด</p></div>
+        <div class="soft rounded-2xl p-4 text-center"><div class="text-4xl">🤏</div><b>หยิบ</b><p class="text-sm text-slate-300">จีบนิ้วโป้งกับนิ้วชี้</p></div>
+        <div class="soft rounded-2xl p-4 text-center"><div class="text-4xl">🖐️</div><b>ปล่อย</b><p class="text-sm text-slate-300">กางนิ้วเหนือช่องคำตอบ</p></div>
+      </div>
+      <p class="mt-4 text-center text-sm text-slate-300">เมาส์/Touch: คลิกหรือแตะค้าง แล้วลากการ์ดลงช่อง</p>
+      <div class="h-32"></div>
+    </div>
+  </section>
+
+  <section id="completeScreen" class="screen hide bg-slate-950/65">
+    <div class="glass rounded-[32px] max-w-xl w-full p-9 text-center">
+      <div class="text-7xl">🏆</div><h2 class="text-5xl font-black text-yellow-300 mt-3">ผ่านครบทุกด่าน!</h2>
+      <p class="mt-3 text-xl">ยอดเยี่ยมมาก คุณเรียงขั้นตอนได้ครบทุกด่าน</p>
+      <p class="mt-4">คะแนนรวม <b id="finalScore" class="text-4xl text-emerald-300">1000</b> / 1000</p>
+      <button id="restartBtn" class="mt-7 rounded-2xl bg-violet-600 hover:bg-violet-500 px-8 py-3 font-bold">เล่นอีกครั้ง</button>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),app=$("app"),video=$("camera"),canvas=$("canvas"),ctx=canvas.getContext("2d");
+const startScreen=$("startScreen"),instructionScreen=$("instructionScreen"),completeScreen=$("completeScreen"),hud=$("hud"),handMessage=$("handMessage"),statusBadge=$("statusBadge"),toast=$("toast");
+const LEVELS=[
+{title:"การตื่นนอน",steps:[["⏰","ปิดนาฬิกาปลุก"],["🛏️","ลุกจากเตียง"],["🪟","เปิดม่านรับแสง"],["🧺","พับผ้าห่ม"]]},
+{title:"แปรงฟัน",steps:[["🪥","หยิบแปรงสีฟัน"],["🧴","บีบยาสีฟัน"],["😁","แปรงฟันให้ทั่ว"],["🚿","บ้วนปากและล้างแปรง"]]},
+{title:"ทำความสะอาดบ้าน",steps:[["🧹","กวาดพื้น"],["🗑️","เก็บขยะ"],["🪣","ถูพื้น"],["✨","ตรวจความเรียบร้อย"]]},
+{title:"อ่านหนังสือ",steps:[["📚","เลือกหนังสือ"],["🪑","นั่งให้เรียบร้อย"],["👀","อ่านและจับใจความ"],["📝","สรุปสิ่งที่อ่าน"]]},
+{title:"ซักผ้า",steps:[["👕","แยกผ้าตามสี"],["🧼","ใส่ผงซักฟอก"],["🫧","ซักและล้างน้ำ"],["☀️","นำผ้าไปตาก"]]},
+{title:"หุงข้าว",steps:[["🍚","ตวงข้าว"],["🚿","ล้างข้าว"],["💧","เติมน้ำ"],["🔌","กดปุ่มหุงข้าว"]]},
+{title:"ทำไข่เจียว",steps:[["🥚","ตอกไข่"],["🥣","ตีไข่ให้เข้ากัน"],["🔥","ตั้งกระทะ"],["🍳","ทอดไข่"]]},
+{title:"ปลูกต้นไม้",steps:[["🪴","เตรียมกระถาง"],["🌱","ปลูกเมล็ด"],["💧","รดน้ำ"],["☀️","วางไว้ในที่มีแสง"]]},
+{title:"ข้ามถนนอย่างปลอดภัย",steps:[["🚦","หาทางม้าลาย"],["👈","มองซ้าย"],["👉","มองขวา"],["🚶","เดินข้ามอย่างระมัดระวัง"]]},
+{title:"เตรียมกระเป๋าไปโรงเรียน",steps:[["📅","ดูตารางเรียน"],["📚","เตรียมหนังสือ"],["✏️","เตรียมอุปกรณ์"],["🎒","ตรวจสอบกระเป๋า"]]}
+];
+let W=0,H=0,dpr=1,scene="start",levelIndex=0,totalScore=0,levelScore=100,cards=[],slots=[],dragging=null,hoverTarget=null;
+let cursor={x:0,y:0,pressed:false,source:"mouse",offsetX:0,offsetY:0},missUntil=0,successUntil=0,beginButton={x:0,y:0,w:230,h:66},beginPressed=false;
+let hands=null,cameraStream=null,cameraReady=false,processing=false,lastHandTime=0,handLandmarks=[];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hit=(o,x,y)=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h,shuffle=a=>[...a].sort(()=>Math.random()-.5);
+function roundedRect(x,y,w,h,r,fill,stroke,line=1){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=line;ctx.stroke()}}
+function drawText(t,x,y,size,weight="700",color="#fff",align="center"){ctx.font=`${weight} ${size}px Tahoma, sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(t,x,y)}
+function showToast(message,color="#fff"){toast.textContent=message;toast.style.color=color;toast.style.opacity="1";toast.style.transform="translate(-50%,-8px)";clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>{toast.style.opacity="0";toast.style.transform="translate(-50%,0)"},1400)}
+function resize(){const r=app.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+"px";canvas.style.height=H+"px";ctx.setTransform(dpr,0,0,dpr,0,0);beginButton={x:W/2-115,y:H-165,w:230,h:66};if(scene==="game")createLevelLayout(false)}
+addEventListener("resize",resize);
+function createLevelLayout(doShuffle=true){const n=LEVELS[levelIndex].steps.length,margin=Math.max(14,W*.025),gap=Math.max(7,W*.012),cardW=Math.min(210,(W-margin*2-gap*(n-1))/n),cardH=Math.min(155,H*.22),total=n*cardW+(n-1)*gap,startX=(W-total)/2,topY=Math.max(115,H*.18),slotY=H-cardH-52;let source=LEVELS[levelIndex].steps.map((data,correct)=>({data,correct}));if(doShuffle)source=shuffle(source);cards=source.map((o,i)=>({...o,x:startX+i*(cardW+gap),y:topY,w:cardW,h:cardH,homeX:startX+i*(cardW+gap),homeY:topY,placed:false}));slots=Array.from({length:n},(_,i)=>({x:startX+i*(cardW+gap),y:slotY,w:cardW,h:cardH,index:i,card:null}))}
+function loadLevel(){levelScore=100;$("levelScoreText").textContent=levelScore;$("levelText").textContent=`ด่าน ${levelIndex+1}/${LEVELS.length}`;$("questionText").textContent=LEVELS[levelIndex].title;createLevelLayout(true);showToast(`โจทย์: ${LEVELS[levelIndex].title}`,"#67e8f9")}
+function drawCard(c){ctx.save();const grabbed=dragging===c;ctx.shadowColor=grabbed?"rgba(34,197,94,.75)":"rgba(0,0,0,.38)";ctx.shadowBlur=grabbed?28:14;ctx.shadowOffsetY=8;roundedRect(c.x,c.y,c.w,c.h,20,"rgba(255,255,255,.92)","rgba(255,255,255,.95)",2);ctx.shadowColor="transparent";const g=ctx.createLinearGradient(c.x,c.y,c.x+c.w,c.y+c.h);g.addColorStop(0,"rgba(56,189,248,.24)");g.addColorStop(1,"rgba(168,85,247,.18)");roundedRect(c.x+5,c.y+5,c.w-10,c.h-10,16,g);drawText(c.data[0],c.x+c.w/2,c.y+c.h*.40,Math.min(56,c.h*.42),"700","#111827");drawText(c.data[1],c.x+c.w/2,c.y+c.h*.78,Math.min(18,c.w*.095),"800","#172554");ctx.restore()}
+function drawSlot(s){const good=s.card&&s.card.correct===s.index;roundedRect(s.x,s.y,s.w,s.h,20,s.card?"rgba(15,23,42,.50)":"rgba(255,255,255,.08)",good?"#34d399":"rgba(255,255,255,.35)",good?3:2);if(!s.card)drawText(String(s.index+1),s.x+s.w/2,s.y+s.h/2,34,"900","rgba(255,255,255,.28)")}
+function drawWholeHand(){if(!handLandmarks.length)return;const lm=handLandmarks[0];ctx.save();ctx.strokeStyle="rgba(34,211,238,.95)";ctx.fillStyle="rgba(250,204,21,.95)";ctx.lineWidth=3;const C=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];for(const[a,b]of C){ctx.beginPath();ctx.moveTo((1-lm[a].x)*W,lm[a].y*H);ctx.lineTo((1-lm[b].x)*W,lm[b].y*H);ctx.stroke()}for(const p of lm){ctx.beginPath();ctx.arc((1-p.x)*W,p.y*H,4,0,Math.PI*2);ctx.fill()}ctx.restore()}
+function drawCursor(now){let color="#38bdf8",dashed=false,icon="";if(now<missUntil)color="#ef4444";else if(dragging||now<successUntil){color="#22c55e";icon="✔"}else if(hoverTarget||(scene==="instruction"&&hit(beginButton,cursor.x,cursor.y))){color="#facc15";dashed=true}ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=4;if(dashed)ctx.setLineDash([7,6]);ctx.beginPath();ctx.arc(cursor.x,cursor.y,19,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=.18;ctx.beginPath();ctx.arc(cursor.x,cursor.y,12,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;if(icon)drawText(icon,cursor.x,cursor.y,14,"900","#fff");ctx.restore()}
+function drawInstructionButton(){ctx.save();ctx.shadowColor="rgba(16,185,129,.65)";ctx.shadowBlur=26;roundedRect(beginButton.x,beginButton.y,beginButton.w,beginButton.h,18,"#10b981","#a7f3d0",3);ctx.shadowColor="transparent";drawText("เริ่มเกม!",beginButton.x+beginButton.w/2,beginButton.y+beginButton.h/2,25,"900","#fff");ctx.restore()}
+function drawLoop(now){ctx.clearRect(0,0,W,H);if(scene==="instruction"){drawInstructionButton();drawWholeHand();drawCursor(now)}else if(scene==="game"){slots.forEach(drawSlot);cards.filter(c=>!c.placed).forEach(drawCard);slots.forEach(s=>s.card&&drawCard(s.card));drawWholeHand();drawCursor(now)}requestAnimationFrame(drawLoop)}
+function findCard(x,y){for(let i=cards.length-1;i>=0;i--)if(!cards[i].placed&&hit(cards[i],x,y))return cards[i];return null}
+function pressAt(x,y){cursor.x=x;cursor.y=y;if(scene==="instruction"){if(hit(beginButton,x,y)){successUntil=performance.now()+500;beginPressed=true}else missUntil=performance.now()+450;cursor.pressed=true;return}if(scene!=="game")return;hoverTarget=findCard(x,y);if(hoverTarget){dragging=hoverTarget;cursor.offsetX=x-dragging.x;cursor.offsetY=y-dragging.y;successUntil=performance.now()+500}else missUntil=performance.now()+450;cursor.pressed=true}
+function moveAt(x,y){cursor.x=x;cursor.y=y;if(scene==="game")hoverTarget=findCard(x,y);if(dragging){dragging.x=clamp(x-cursor.offsetX,0,W-dragging.w);dragging.y=clamp(y-cursor.offsetY,0,H-dragging.h)}}
+function releaseAt(x,y){cursor.x=x;cursor.y=y;if(scene==="instruction"){if(beginPressed&&hit(beginButton,x,y))beginGame();beginPressed=false;cursor.pressed=false;return}if(scene!=="game"){cursor.pressed=false;return}if(dragging){const slot=slots.find(s=>hit(s,x,y));if(slot&&!slot.card){if(dragging.correct===slot.index){slot.card=dragging;dragging.placed=true;dragging.x=slot.x;dragging.y=slot.y;successUntil=performance.now()+700;showToast("ถูกต้อง! +25 คะแนน","#86efac");checkLevelComplete()}else{levelScore=Math.max(0,levelScore-10);$("levelScoreText").textContent=levelScore;dragging.x=dragging.homeX;dragging.y=dragging.homeY;missUntil=performance.now()+550;showToast("ลำดับยังไม่ถูก ลองใหม่","#fca5a5")}}else{dragging.x=dragging.homeX;dragging.y=dragging.homeY}}dragging=null;cursor.pressed=false}
+function checkLevelComplete(){if(!slots.every(s=>s.card))return;totalScore+=levelScore;$("scoreText").textContent=totalScore;setTimeout(()=>{levelIndex++;if(levelIndex>=LEVELS.length){scene="complete";hud.classList.add("hide");handMessage.classList.add("hide");completeScreen.classList.remove("hide");$("finalScore").textContent=totalScore}else loadLevel()},900)}
+function canvasPosition(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height)}}
+canvas.addEventListener("pointerdown",e=>{e.preventDefault();cursor.source="mouse";const p=canvasPosition(e);canvas.setPointerCapture?.(e.pointerId);pressAt(p.x,p.y)});
+canvas.addEventListener("pointermove",e=>{if(cursor.source!=="mouse")return;const p=canvasPosition(e);moveAt(p.x,p.y)});
+canvas.addEventListener("pointerup",e=>{if(cursor.source!=="mouse")return;const p=canvasPosition(e);releaseAt(p.x,p.y)});
+canvas.addEventListener("pointercancel",()=>{if(dragging){dragging.x=dragging.homeX;dragging.y=dragging.homeY}dragging=null;cursor.pressed=false});
+async function initMediaPipe(){try{if(!navigator.mediaDevices?.getUserMedia)throw new Error("getUserMedia unavailable");cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});video.srcObject=cameraStream;await video.play();cameraReady=true;hands=new Hands({locateFile:file=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.55,minTrackingConfidence:.55,selfieMode:false});hands.onResults(onResults);processVideoFrame()}catch(err){console.warn(err);cameraReady=false;handMessage.textContent="เปิดกล้องไม่ได้ — ใช้เมาส์หรือ Touch เล่นได้";handMessage.style.color="#fca5a5"}}
+function onResults(results){handLandmarks=results.multiHandLandmarks||[];const found=handLandmarks.length>0;if(found){lastHandTime=performance.now();handMessage.textContent="ตรวจพบมือแล้ว ✓";handMessage.style.color="#86efac";const lm=handLandmarks[0],index=lm[8],thumb=lm[4],x=(1-index.x)*W,y=index.y*H,dx=((1-thumb.x)*W)-x,dy=(thumb.y*H)-y,pinchDistance=Math.sqrt(dx*dx+dy*dy),isPinching=pinchDistance<Math.max(34,W*.035);cursor.source="hand";moveAt(x,y);if(isPinching&&!cursor.pressed)pressAt(x,y);else if(!isPinching&&cursor.pressed)releaseAt(x,y)}else if(performance.now()-lastHandTime>300){handMessage.textContent="กำลังหามือของคุณ...";handMessage.style.color="#fde68a";if(cursor.source==="hand"&&cursor.pressed){if(dragging){dragging.x=dragging.homeX;dragging.y=dragging.homeY}dragging=null;cursor.pressed=false;beginPressed=false}}}
+async function processVideoFrame(){if(!cameraReady||!hands)return;if(!processing&&video.readyState>=2){processing=true;try{await hands.send({image:video})}catch(e){console.warn("MediaPipe frame error:",e)}processing=false}requestAnimationFrame(processVideoFrame)}
+$("enterBtn").addEventListener("click",async()=>{startScreen.classList.add("hide");instructionScreen.classList.remove("hide");handMessage.classList.remove("hide");statusBadge.classList.remove("hide");scene="instruction";await initMediaPipe()});
+function beginGame(){instructionScreen.classList.add("hide");hud.classList.remove("hide");scene="game";levelIndex=0;totalScore=0;$("scoreText").textContent="0";loadLevel()}
+$("restartBtn").addEventListener("click",()=>{completeScreen.classList.add("hide");hud.classList.remove("hide");handMessage.classList.remove("hide");scene="game";levelIndex=0;totalScore=0;$("scoreText").textContent="0";loadLevel()});
+resize();requestAnimationFrame(drawLoop);
+</script>
+</body>
+</html>
